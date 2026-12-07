@@ -18,11 +18,19 @@
 </section>
 
 @if($t['feedbackTime'])<section class="card settings-tool" aria-labelledby="tool-feedback">
-<h2 id="tool-feedback">Daily training feedback time</h2>
-<p class="muted">On each programme day the feedback form pops up on the portal for staff at this time ({{ \App\Services\Access::programme()->timezoneLabel() }} time). It is compulsory: it stays open until they send it. <a href="/training-feedback">See the feedback</a>.</p>
-@unless($t['venue'])<form method="post" action="/settings/tools/feedback-time" class="settings-tool-inline">@csrf<label>Opens at<input type="time" name="time" value="{{ $t['feedbackTime'] }}" required></label><button>Save time</button></form>@else<p>Opens at {{ $t['feedbackTime'] }}.</p>@endunless
+<h2 id="tool-feedback">Daily training feedback</h2>
+<p class="muted">On each programme day the feedback form pops up on the portal for staff at this time ({{ \App\Services\Access::programme()->timezoneLabel() }} time). It is compulsory: it stays open until they send it. Switch it off when the end-of-programme survey takes over, so staff are not asked for both. <a href="/training-feedback">See the feedback</a>.</p>
+<p><strong>{{ $t['feedbackOn'] ? 'On. Opens at '.$t['feedbackTime'].' each programme day.' : 'Off. Staff are not asked for daily feedback.' }}</strong></p>
+@unless($t['venue'])<form method="post" action="/settings/tools/feedback-time" class="settings-tool-inline">@csrf<label class="settings-tool-check"><input type="checkbox" name="enabled" value="1" @checked($t['feedbackOn'])> Daily feedback switched on</label><label>Opens at<input type="time" name="time" value="{{ $t['feedbackTime'] }}" required></label><button>Save</button></form>@endunless
 </section>
 
+@endif
+@if($t['survey'])@php($opensAt=$t['survey']['opens_at'])<section class="card settings-tool" aria-labelledby="tool-survey">
+<h2 id="tool-survey">End-of-programme survey</h2>
+<p class="muted">The 30-question survey on the whole programme. It opens once, for every staff member, at the day and time you set ({{ \App\Services\Access::programme()->timezoneLabel() }} time), and stays open until you switch it off. It pops up on the portal and cannot be closed until it is sent. Answers are saved as they are given, so staff can finish later on any device. Each person sends it once. <a href="/programme-survey/results">See the responses</a>.</p>
+<p><strong>{{ !$t['survey']['enabled'] ? 'Off. Staff cannot see the survey.' : ($t['survey']['open'] ? 'Open since '.$opensAt->format('l j F Y, H:i').'.' : 'Scheduled to open on '.$opensAt->format('l j F Y \a\t H:i').'.') }}</strong> {{ $t['survey']['responses'] }} {{ $t['survey']['responses'] === 1 ? 'response' : 'responses' }} so far.</p>
+@unless($t['venue'])<form method="post" action="/settings/tools/survey" class="settings-tool-inline">@csrf<label class="settings-tool-check"><input type="checkbox" name="enabled" value="1" @checked($t['survey']['enabled'])> Survey switched on</label><label>Opens on<input type="date" name="date" value="{{ $opensAt?->format('Y-m-d') ?? now(\App\Services\Access::programme()->timezone)->toDateString() }}" required></label><label>At<input type="time" name="time" value="{{ $opensAt?->format('H:i') ?? '16:00' }}" required></label><button>Save survey schedule</button></form>@endunless
+</section>
 @endif<section class="card settings-tool" aria-labelledby="tool-days">
 <h2 id="tool-days">Take attendance all day</h2>
 <p class="muted">Every programme day records every scan, from 00:00 to 23:59, with no late time. Cancelled days are left alone.</p>

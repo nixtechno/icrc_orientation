@@ -6,8 +6,8 @@ use App\Models\{Activity, DailyAttendance, ProgrammeDay, ProgrammeSession, Submi
 use Illuminate\Support\Collection;
 
 /**
- * Gathers one person's record for their printable report card: attendance and assessment scores for each programme
- * day, and their assignments and presentations. It only reports what is recorded; it does not grade.
+ * Gathers one person's record for their printable report card: attendance for each programme day and their
+ * assessment scores. It only reports what is recorded; it does not grade.
  */
 class ReportCard
 {
@@ -44,24 +44,13 @@ class ReportCard
         $marked = $quizzes->where('status', 'marked');
         $assessmentAverage = $marked->sum('total') > 0 ? round(100 * $marked->sum('score') / $marked->sum('total'), 1) : null;
 
-        $work = $activities->whereIn('kind', ['assignment', 'presentation'])->sortBy(fn ($a) => $a->due_at)->values()->map(function (Activity $a) use ($mine) {
-            $latest = $mine->get($a->id)?->sortByDesc('submitted_at')->first();
-
-            return ['activity' => $a, 'submission' => $latest, 'status' => $latest ? ($latest->score !== null ? 'marked' : 'awaiting') : ($a->due_at && $a->due_at->isPast() ? 'missed' : 'open')];
-        });
-
-        $byDay = $quizzes->filter(fn ($q) => $q['day'])->groupBy(fn ($q) => $q['day']->id);
-        $grid = $days->groupBy(fn ($d) => $d->week?->number ?? 0)->map(fn (Collection $week) => $week->map(function (ProgrammeDay $d) use ($records, $byDay, $today) {
+        $grid = $days->groupBy(fn ($d) => $d->week?->number ?? 0)->map(fn (Collection $week) => $week->map(function (ProgrammeDay $d) use ($records, $today) {
             $record = $records->get($d->id);
             $past = $d->date->toDateString() < $today || ($d->date->toDateString() === $today && $record);
             $status = in_array($record?->status, ['present', 'late', 'excused', 'absent'], true) ? $record->status
                 : ($past && $d->attendance_required ? 'absent' : ($d->date->toDateString() > $today ? 'upcoming' : 'none'));
-            $quizzes = $byDay->get($d->id, collect());
-            $marked = $quizzes->where('status', 'marked');
 
-            return ['day' => $d, 'attendance' => $status, 'quizzes' => $quizzes,
-                'score' => $marked->isNotEmpty() ? $marked->sum('score') : null, 'total' => $marked->isNotEmpty() ? $marked->sum('total') : null,
-                'quiz' => $quizzes->isEmpty() ? 'none' : ($marked->isNotEmpty() ? 'marked' : ($quizzes->contains('status', 'awaiting') ? 'awaiting' : ($quizzes->contains('status', 'missed') ? 'missed' : 'open')))];
+            return ['day' => $d, 'attendance' => $status];
         }));
         $counted = $grid->flatten(1)->countBy('attendance');
         $tally = collect(['present', 'late', 'excused', 'absent'])->mapWithKeys(fn ($s) => [$s => $counted->get($s, 0)]);
@@ -69,7 +58,7 @@ class ReportCard
         return [
             'programme' => $programme, 'user' => $user, 'days' => $days, 'grid' => $grid, 'tally' => $tally,
             'attendance' => app(AttendanceService::class)->summary($user), 'quizzes' => $quizzes, 'assessmentAverage' => $assessmentAverage,
-            'work' => $work, 'generatedAt' => now($zone),
+            'generatedAt' => now($zone),
         ];
     }
 }

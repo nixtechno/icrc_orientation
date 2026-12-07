@@ -17,7 +17,7 @@ class ReportCardTest extends TestCase
         app(TimetableImporter::class)->run();
         $programme = Programme::first();
         $this->travelTo(Carbon::parse('2026-11-04 18:00', $programme->timezone));
-        $staff = User::factory()->create(['role' => 'staff', 'active' => true, 'name' => 'Adaeze Okonkwo', 'staff_number' => 'ICRC/2026/0417', 'department' => 'PPP Development']);
+        $staff = User::factory()->create(['role' => 'staff', 'active' => true, 'name' => 'Adaeze Okonkwo', 'staff_number' => 'ICRC/2026/0417', 'department' => 'PPP Development', 'gender' => 'female']);
         $staff->programmes()->attach($programme->id, ['created_at' => '2026-10-20', 'updated_at' => '2026-10-20']);
         $other = User::factory()->create(['role' => 'staff', 'active' => true]); $other->programmes()->attach($programme->id);
         $day = ProgrammeDay::whereHas('week', fn ($q) => $q->where('programme_id', $programme->id))->whereDate('date', '2026-11-02')->firstOrFail();
@@ -39,11 +39,11 @@ class ReportCardTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'active' => true]); $admin->programmes()->attach($programme->id);
         $this->actingAs($admin)->get('/manage/staff')->assertSee('href="'.$url.'" target="_blank"', false);
         $this->get($url)->assertOk()
-            ->assertSeeInOrder(['Participant Report Card', 'Adaeze Okonkwo', 'ICRC/2026/0417', 'PPP Development'])
-            ->assertSeeInOrder(['Assessment average', '100%', '1 of 1 assessments taken', 'Attendance', 'Assignments &amp; presentations', '1', '/ 1'], false)
+            ->assertSeeInOrder(['Participant Report Card', 'Adaeze Okonkwo', 'ICRC/2026/0417', 'Gender', 'Female'])->assertDontSee('PPP Development')
+            ->assertSeeInOrder(['Assessment average', '100%', '1 of 1 assessments taken', 'Attendance'], false)
             ->assertSeeInOrder(['PPPs Demystified', '2 / 2', '1.5'])
-            ->assertSeeInOrder(['Project screening memo', 'Strengthen the demand evidence.', '17'])
-            ->assertSee('class="cell late"', false)->assertSee('Comments')
+            ->assertDontSee('Assignments &amp; presentations', false)->assertDontSee('Project screening memo')
+            ->assertSee('class="cell late"', false)->assertSee('Comments')->assertDontSee('Daily assessment checks')
             ->assertDontSee('Merit')->assertDontSee('Distinction')->assertDontSee('Signature');
 
         $this->get('/manage/staff/'.$admin->getRouteKey().'/report-card')->assertNotFound();

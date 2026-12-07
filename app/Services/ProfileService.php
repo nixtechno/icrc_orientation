@@ -16,7 +16,9 @@ class ProfileService
     public const ASSIGNED = ['staff_number', 'department', 'designation', 'group_name', 'resumption_date', 'duty_location'];
     public const FACILITATOR_PERSONAL = ['first_name', 'middle_name', 'surname', 'preferred_name', 'organisation', 'alternative_phone'];
 
-    public const CONFIGURABLE = ['phone', 'department', 'designation', 'photo', 'resumption_date', 'duty_location', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
+    public const GENDERS = ['male' => 'Male', 'female' => 'Female'];
+
+    public const CONFIGURABLE = ['phone', 'gender', 'department', 'designation', 'photo', 'resumption_date', 'duty_location', 'emergency_name', 'emergency_relationship', 'emergency_phone'];
 
     public const IMPORT_COLUMNS = ['first_name', 'middle_name', 'surname', 'preferred_name', 'email', 'phone', 'staff_number', 'department', 'designation', 'resumption_date', 'duty_location', 'group_name'];
     public const FACILITATOR_IMPORT_COLUMNS = ['first_name', 'middle_name', 'surname', 'preferred_name', 'email', 'phone', 'alternative_phone', 'organisation', 'department', 'designation'];
@@ -28,7 +30,7 @@ class ProfileService
 
     public function rules(?User $user = null, bool $complete = false, ?string $role = null): array
     {
-        $rules = ['first_name' => [$complete ? 'required' : 'nullable', 'string', 'max:100'], 'surname' => [$complete ? 'required' : 'nullable', 'string', 'max:100'], 'name' => 'nullable|string|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user?->id)], 'phone' => 'nullable|string|max:40', 'staff_number' => ['nullable', 'string', 'max:100', Rule::unique('users')->ignore($user?->id)], 'department' => 'nullable|string|max:255', 'designation' => 'nullable|string|max:255', 'group_name' => 'nullable|string|max:255', 'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:5120', 'resumption_date' => 'nullable|date', 'duty_location' => 'nullable|string|max:255'];
+        $rules = ['first_name' => [$complete ? 'required' : 'nullable', 'string', 'max:100'], 'surname' => [$complete ? 'required' : 'nullable', 'string', 'max:100'], 'name' => 'nullable|string|max:255', 'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user?->id)], 'phone' => 'nullable|string|max:40', 'gender' => 'nullable|in:'.implode(',', array_keys(self::GENDERS)), 'staff_number' => ['nullable', 'string', 'max:100', Rule::unique('users')->ignore($user?->id)], 'department' => 'nullable|string|max:255', 'designation' => 'nullable|string|max:255', 'group_name' => 'nullable|string|max:255', 'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:5120', 'resumption_date' => 'nullable|date', 'duty_location' => 'nullable|string|max:255'];
         foreach (array_diff(self::PERSONAL, ['first_name', 'surname']) as $f) {
             $rules[$f] = 'nullable|string|max:'.(in_array($f, ['accommodation', 'programme_information']) ? 2000 : 255);
         }
@@ -67,7 +69,7 @@ return $rules;
             $u->name = trim(implode(' ', array_filter([$p['first_name'], $p['middle_name'] ?? null, $p['surname']])));
         } elseif (! empty($data['name'])) {
             $u->name = $data['name'];
-        }foreach ($isFacilitator ? ['phone', 'department', 'designation', ...($official ? ['email'] : [])] : ['phone', ...($official ? ['email', 'staff_number', 'department', 'designation', 'group_name'] : [])] as $f) {
+        }foreach ($isFacilitator ? ['phone', 'department', 'designation', ...($official ? ['email'] : [])] : ['phone', 'gender', ...($official ? ['email', 'staff_number', 'department', 'designation', 'group_name'] : [])] as $f) {
             if (array_key_exists($f, $data)) {
                 $u->$f = $data[$f];
             }

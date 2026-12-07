@@ -48,6 +48,9 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/settings', [ManagementController::class, 'saveSettings']);
     Route::post('/training-feedback', [\App\Http\Controllers\TrainingFeedbackController::class, 'store']);
     Route::get('/training-feedback', [\App\Http\Controllers\TrainingFeedbackController::class, 'index']);
+    Route::post('/programme-survey/progress', [\App\Http\Controllers\ProgrammeSurveyController::class, 'progress']);
+    Route::post('/programme-survey', [\App\Http\Controllers\ProgrammeSurveyController::class, 'store']);
+    Route::get('/programme-survey/results', [\App\Http\Controllers\ProgrammeSurveyController::class, 'results']);
     Route::post('/settings/tools/{job}', [\App\Http\Controllers\DataToolsController::class, 'run']);
     Route::get('/audit', [ManagementController::class, 'audit']);
     Route::get('/activities', [ActivityController::class, 'index']);

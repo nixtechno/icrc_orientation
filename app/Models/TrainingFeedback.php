@@ -50,6 +50,12 @@ class TrainingFeedback extends Model
         return ProgrammeDay::whereHas('week', fn ($q) => $q->where('programme_id', $programme->id))->whereDate('date', now($programme->timezone)->toDateString())->where('cancelled', false)->first();
     }
 
+    /** Whether the daily form pops up at all. It is on unless an admin switches it off in Data tools, for example once the end-of-programme survey takes over. */
+    public static function enabled(Programme $programme): bool
+    {
+        return (bool) ($programme->settings['feedback_enabled'] ?? true);
+    }
+
     /** When the form opens today, or null when this person is not asked today (not staff, no training, or already answered). */
     public static function opensFor(?User $user): ?Carbon
     {
@@ -58,7 +64,7 @@ class TrainingFeedback extends Model
         }
         $programme = Access::programme();
         $day = self::today($programme);
-        if (! $day || ! $user->programmes()->whereKey($programme->id)->exists() || self::where('programme_day_id', $day->id)->where('user_id', $user->id)->exists()) {
+        if (! self::enabled($programme) || ! $day || ! $user->programmes()->whereKey($programme->id)->exists() || self::where('programme_day_id', $day->id)->where('user_id', $user->id)->exists()) {
             return null;
         }
 

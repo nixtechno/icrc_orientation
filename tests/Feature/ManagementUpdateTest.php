@@ -176,6 +176,35 @@ class ManagementUpdateTest extends TestCase
         $this->get('/profile')->assertSee('maximum 5 MB');
     }
 
+    public function test_staff_set_their_gender_on_their_profile(): void
+    {
+        $u = $this->user();
+        $profile = ['first_name' => 'New', 'surname' => 'Name', 'phone' => '08000000000'];
+        $this->actingAs($u)->get('/profile')->assertSee('name="gender"', false);
+        $this->post('/profile', [...$profile, 'gender' => 'male'])->assertSessionHasNoErrors();
+        $this->assertSame('male', $u->fresh()->gender);
+        $this->get('/profile')->assertSee('<option value="male" selected', false);
+        $this->post('/profile', [...$profile, 'gender' => 'other'])->assertSessionHasErrors('gender');
+        $this->assertSame('male', $u->fresh()->gender);
+        $this->post('/profile', [...$profile, 'gender' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($u->fresh()->gender);
+    }
+
+    public function test_staff_do_not_see_employment_or_emergency_contact_on_their_profile(): void
+    {
+        $u = $this->user();
+        $u->forceFill(['staff_number' => 'SCODEX/T/9', 'profile' => ['first_name' => 'New', 'surname' => 'Name', 'emergency_name' => 'Ada Obi', 'duty_location' => 'Abuja']])->save();
+        $this->actingAs($u)->get('/profile')->assertOk()->assertSee('Personal &amp; contact details', false)
+            ->assertDontSee('Employment details')->assertDontSee('Emergency contact')->assertDontSee('name="emergency_name"', false)->assertDontSee('name="staff_number"', false);
+        // Saving the profile keeps what programme staff recorded.
+        $this->post('/profile', ['first_name' => 'New', 'surname' => 'Name', 'phone' => '08000000000'])->assertSessionHasNoErrors();
+        $this->assertSame(['SCODEX/T/9', 'Ada Obi', 'Abuja'], [$u->fresh()->staff_number, $u->fresh()->profile['emergency_name'], $u->fresh()->profile['duty_location']]);
+
+        // Admins still see and edit both sections.
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->get('/manage/staff/'.$u->getRouteKey())->assertOk()->assertSee('Employment details')->assertSee('Emergency contact');
+    }
+
     public function test_csv_template_import_supports_both_roles_and_reports_row_errors(): void
     {
         $this->actingAs($this->user('admin'));

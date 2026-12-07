@@ -23,3 +23,6 @@
 .settings-tool-list{margin:0 0 14px;padding-left:20px;font-size:13px}
 .settings-tool-row{margin:0 0 12px}
 .settings-tool-row label{max-width:260px}
+.settings-tool-inline{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px}
+.settings-tool-inline label{margin:0;min-width:150px}
+.settings-tool-inline .settings-tool-check{display:flex;align-items:center;gap:8px;min-width:0;padding-bottom:12px;font-weight:600}

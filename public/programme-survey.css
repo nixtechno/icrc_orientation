@@ -1,0 +1,43 @@
+/* End-of-programme survey: the popup (built on the daily feedback dialog in training-feedback.css) and the managers' results. */
+.survey-dialog .feedback-step legend.survey-q{font-size:18px;line-height:1.4;font-weight:800}
+.survey-bar{height:5px;border-radius:999px;background:#ffffff38;overflow:hidden}
+.survey-bar i{display:block;width:0;height:100%;border-radius:inherit;background:#fff;transition:width .2s}
+.survey-pick{display:grid;gap:8px;margin-top:20px}
+.survey-dialog .survey-pick input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.survey-dialog .survey-pick label{display:block;margin:0;padding:13px 16px;border:1px solid #e3e9e1;border-radius:12px;background:#fbfcfa;font-size:14px;font-weight:700;color:#33483c;cursor:pointer;transition:border-color .12s,background .12s}
+.survey-dialog .survey-pick label:hover{border-color:#176b45}
+.survey-dialog .survey-pick input:checked+label{border-color:#176b45;background:#eef7f1;color:#176b45;box-shadow:inset 0 0 0 1px #176b45}
+.survey-pick input:focus-visible+label{outline:2px solid #176b45;outline-offset:2px}
+.survey-resume{display:inline-block;margin:14px auto 0!important;padding:8px 14px;border-radius:10px;background:#fdf6e7;color:#8a5d10;font-size:13px;font-weight:700}
+.survey-resume[hidden]{display:none}
+.survey-saved{font-size:11.5px;color:var(--muted)}
+.survey-saved.is-bad{color:#8f382a;font-weight:700}
+@media(max-width:480px){.survey-saved{display:none}.survey-saved.is-bad{display:block;position:absolute;left:26px;bottom:4px;font-size:11px}}
+.survey-people small{color:#8a5d10;font-weight:700;margin-left:4px}
+.survey-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0}
+.survey-summary>div{padding:18px 22px;border-left:1px solid #e5ece2}
+.survey-summary>div:first-child{border-left:0}
+.survey-summary .label{display:block;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#63766e}
+.survey-summary strong{display:block;font-size:30px;color:#0b4838;line-height:1.2;margin-top:4px}
+.survey-summary small{color:#63766e;font-size:12px}
+.survey-result{border-top:1px solid #e5ece2;padding:16px 0}
+.survey-result:first-of-type{border-top:0}
+.survey-result-q{display:flex;gap:10px;font-weight:650;margin:0 0 10px}
+.survey-result-q b{color:#0b4838;min-width:22px}
+.survey-result-row{display:flex;align-items:flex-end;gap:24px;padding-left:32px}
+.survey-average{font-size:28px;color:#0b4838;line-height:1;min-width:70px}
+.survey-average small{font-size:13px;color:#63766e;font-weight:500;margin-left:3px}
+.survey-bars{display:flex;gap:8px;align-items:flex-end;height:74px}
+.survey-bars span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:34px;height:100%;font-size:11px;color:#63766e}
+.survey-bars i{display:block;width:100%;background:#1d6b45;border-radius:4px 4px 0 0}
+.survey-people{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.survey-people li{background:#f0f3ee;border-radius:999px;padding:4px 12px;font-size:13px}
+.survey-bars b{color:#15231b;font-size:11px}
+.survey-choices{list-style:none;margin:0;padding:0 0 0 32px;display:grid;gap:6px;max-width:520px}
+.survey-choices li{display:grid;grid-template-columns:110px 1fr 30px;align-items:center;gap:10px;font-size:13px}
+.survey-choices i{display:block;height:10px;border-radius:999px;background:#1d6b45;min-width:2px}
+.survey-choices b{text-align:right}
+.survey-answers{margin:0;padding:0 0 0 32px;list-style:none;display:grid;gap:8px}
+.survey-answers li{background:#f6f8f4;border-radius:8px;padding:10px 14px;font-size:13.5px}
+@media(max-width:640px){.survey-summary{grid-template-columns:1fr}.survey-summary>div{border-left:0;border-top:1px solid #e5ece2}.survey-summary>div:first-child{border-top:0}.survey-result-row,.survey-choices,.survey-answers{padding-left:0}.survey-choices li{grid-template-columns:90px 1fr 26px}}
+.survey-dialog .feedback-actions{position:relative}

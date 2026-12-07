@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Artisan;
 
 /**
  * One-off maintenance jobs administrators run from Programme settings instead of the server command line:
- * attendance days, sign-ins from badge print times, badges printed without being recorded, collected badges, the daily feedback time, clearing the cache and database updates.
+ * attendance days, sign-ins from badge print times, badges printed without being recorded, collected badges, the daily feedback time, the end-of-programme survey, clearing the cache and database updates.
  */
 class DataToolsController extends Controller
 {
@@ -32,6 +32,8 @@ class DataToolsController extends Controller
             'unrecorded' => app(BadgeService::class)->unrecordedPrints(),
             'pending' => self::pendingMigrations(),
             'feedbackTime' => \App\Models\TrainingFeedback::ready() ? \App\Models\TrainingFeedback::time(Access::programme()) : null,
+            'feedbackOn' => \App\Models\TrainingFeedback::enabled(Access::programme()),
+            'survey' => \App\Models\ProgrammeSurvey::ready() ? [...\App\Models\ProgrammeSurvey::schedule(Access::programme()), 'open' => \App\Models\ProgrammeSurvey::isOpen(Access::programme()), 'responses' => \App\Models\ProgrammeSurvey::whereNotNull('submitted_at')->where('programme_id', Access::programme()->id)->count()] : null,
         ];
     }
 
@@ -61,22 +63,39 @@ class DataToolsController extends Controller
             'badges-printed' => $back->with('success', app(BadgeService::class)->recordPrints(array_map('intval', $r->validate(['badges' => 'required|array|min:1', 'badges.*' => 'integer'])['badges'])).' badges are now marked printed and collected.'),
             'badges-collected' =>$back->with('success', app(BadgeService::class)->markPrintedCollected().' printed badges are now marked as collected at their print time.'),
             'feedback-time' => $this->feedbackTime($r, $back),
+            'survey' => $this->survey($r, $back),
             'database' => $this->database($back),
             'cache' => $this->clearCache($back),
             default => abort(404),
         };
     }
 
-    /** When the daily training feedback opens on the portal, in programme time. */
+    /** Whether the daily training feedback pops up, and at what time, in programme time. */
     private function feedbackTime(Request $r, $back)
     {
         $time = $r->validate(['time' => 'required|date_format:H:i'])['time'];
+        $on = $r->boolean('enabled');
         $programme = Access::programme();
-        $before = \App\Models\TrainingFeedback::time($programme);
-        $programme->update(['settings' => [...($programme->settings ?? []), 'feedback_time' => $time]]);
-        Access::audit('training.feedback_time', (string) $programme->id, ['time' => $before], ['time' => $time]);
+        $before = ['time' => \App\Models\TrainingFeedback::time($programme), 'enabled' => \App\Models\TrainingFeedback::enabled($programme)];
+        $programme->update(['settings' => [...($programme->settings ?? []), 'feedback_time' => $time, 'feedback_enabled' => $on]]);
+        Access::audit('training.feedback_time', (string) $programme->id, $before, ['time' => $time, 'enabled' => $on]);
 
-        return $back->with('success', 'Daily training feedback now opens at '.$time.'.');
+        return $back->with('success', $on ? 'Daily training feedback is on and opens at '.$time.'.' : 'Daily training feedback is switched off. Staff will not be asked for it.');
+    }
+
+    /** Switches the end-of-programme survey on or off and sets the day and time it opens, in programme time. */
+    private function survey(Request $r, $back)
+    {
+        abort_unless(\App\Models\ProgrammeSurvey::ready(), 422, 'Apply the database updates first.');
+        $v = $r->validate(['enabled' => 'nullable|boolean', 'date' => 'required|date_format:Y-m-d', 'time' => 'required|date_format:H:i']);
+        $programme = Access::programme();
+        $before = $programme->settings['survey'] ?? null;
+        $survey = ['enabled' => $r->boolean('enabled'), 'opens_at' => $v['date'].' '.$v['time']];
+        $programme->update(['settings' => [...($programme->settings ?? []), 'survey' => $survey]]);
+        Access::audit('programme_survey.schedule', (string) $programme->id, $before, $survey);
+        $when = Carbon::parse($survey['opens_at'])->format('l j F Y').' at '.Carbon::parse($survey['opens_at'])->format('H:i');
+
+        return $back->with('success', $survey['enabled'] ? 'The end-of-programme survey opens for staff on '.$when.'.' : 'The end-of-programme survey is switched off. Staff cannot see it.');
     }
 
     private function signIns(Request $r, $back)

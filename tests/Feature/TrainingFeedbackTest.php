@@ -93,15 +93,38 @@ class TrainingFeedbackTest extends TestCase
     public function test_admins_set_the_time_in_data_tools(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'active' => true]); $admin->programmes()->attach(Programme::first()->id);
-        $this->actingAs($admin)->get('/settings?tab=tools')->assertOk()->assertSee('Daily training feedback time')->assertSee('value="16:30"', false);
-        $this->post('/settings/tools/feedback-time', ['time' => '25:00'])->assertSessionHasErrors('time');
-        $this->post('/settings/tools/feedback-time', ['time' => '15:15'])->assertSessionHas('success', 'Daily training feedback now opens at 15:15.');
+        $this->actingAs($admin)->get('/settings?tab=tools')->assertOk()
+            ->assertSeeInOrder(['Daily training feedback', 'On. Opens at 16:30 each programme day.', 'Daily feedback switched on'])->assertSee('value="16:30"', false)
+            ->assertSee('name="enabled" value="1" checked', false);
+        $this->post('/settings/tools/feedback-time', ['enabled' => 1, 'time' => '25:00'])->assertSessionHasErrors('time');
+        $this->post('/settings/tools/feedback-time', ['enabled' => 1, 'time' => '15:15'])->assertSessionHas('success', 'Daily training feedback is on and opens at 15:15.');
         $this->assertSame('15:15', Programme::first()->settings['feedback_time']);
 
         $this->actingAs($this->staff)->post('/settings/tools/feedback-time', ['time' => '09:00'])->assertForbidden();
         $this->get('/dashboard')->assertSee('data-opens-at="'.Carbon::parse('2026-11-03 15:15', Programme::first()->timezone)->toIso8601String().'"', false);
         $this->at('15:20');
         $this->post('/training-feedback', $this->ratings())->assertSessionHasNoErrors();
+    }
+
+    public function test_admins_can_switch_the_daily_feedback_off_and_on(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'active' => true]); $admin->programmes()->attach(Programme::first()->id);
+        $this->actingAs($admin)->post('/settings/tools/feedback-time', ['time' => '16:30'])
+            ->assertSessionHas('success', 'Daily training feedback is switched off. Staff will not be asked for it.');
+        $this->assertFalse(Programme::first()->settings['feedback_enabled']);
+        $this->get('/settings?tab=tools')->assertSee('Off. Staff are not asked for daily feedback.')->assertDontSee('name="enabled" value="1" checked', false);
+
+        // Off: no popup, and nothing is accepted.
+        $this->at('17:00');
+        $this->actingAs($this->staff)->get('/dashboard')->assertOk()->assertDontSee('data-feedback-dialog', false);
+        $this->post('/training-feedback', $this->ratings())->assertStatus(422);
+        $this->assertSame(0, TrainingFeedback::count());
+
+        // Back on: it pops up again at the saved time.
+        $this->actingAs($admin)->post('/settings/tools/feedback-time', ['enabled' => 1, 'time' => '16:30'])->assertSessionHas('success');
+        $this->actingAs($this->staff)->get('/dashboard')->assertSee('data-opens-at="'.Carbon::parse('2026-11-03 16:30', Programme::first()->timezone)->toIso8601String().'"', false);
+        $this->post('/training-feedback', $this->ratings())->assertSessionHasNoErrors();
+        $this->assertSame(1, TrainingFeedback::count());
     }
 
     public function test_admins_can_clear_the_cache_from_data_tools(): void
