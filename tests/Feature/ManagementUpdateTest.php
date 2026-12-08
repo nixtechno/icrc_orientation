@@ -190,6 +190,27 @@ class ManagementUpdateTest extends TestCase
         $this->assertNull($u->fresh()->gender);
     }
 
+    public function test_staff_save_their_photo_and_details_without_the_password(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $u = $this->user();
+        $before = $u->password;
+        $details = ['first_name' => 'New', 'surname' => 'Name', 'phone' => '08000000000', 'gender' => 'female'];
+        $this->actingAs($u)->get('/profile')->assertSee('Leave these empty to keep your current password.');
+
+        // A browser filled in a wrong "current password" by itself; with no new password it is ignored.
+        $this->post('/profile', [...$details, 'current_password' => 'autofilled-wrong', 'password_confirmation' => '',
+            'photo' => \Illuminate\Http\UploadedFile::fake()->image('me.jpg', 300, 400)])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $u->refresh();
+        $this->assertSame(['female', 'New Name', $before], [$u->gender, $u->name, $u->password]);
+        $this->assertNotNull($u->photo_path);
+
+        // Changing the password still needs the right current one.
+        $this->post('/profile', [...$details, 'current_password' => 'autofilled-wrong', 'password' => 'BrandNew12345', 'password_confirmation' => 'BrandNew12345'])
+            ->assertSessionHasErrors('current_password');
+        $this->assertSame($before, $u->fresh()->password);
+    }
+
     public function test_staff_do_not_see_employment_or_emergency_contact_on_their_profile(): void
     {
         $u = $this->user();

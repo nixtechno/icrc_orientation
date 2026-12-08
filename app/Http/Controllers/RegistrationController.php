@@ -67,6 +67,11 @@ class RegistrationController extends Controller
     public function update(Request $r, ProfileService $profiles)
     {
         $u = $r->user();
+        // The password is only checked when a new one is given: a browser often fills in "Current password" by itself,
+        // and that must not stop someone saving their photo or details.
+        if (! $r->filled('password')) {
+            unset($r['current_password'], $r['password_confirmation']);
+        }
         $r->merge($u->role === 'facilitator' ? ['email' => $u->email] : ['email' => $u->email, 'staff_number' => $u->staff_number, 'department' => $u->department, 'designation' => $u->designation, 'group_name' => $u->group_name]);
         $rules = $profiles->rules($u);
         $v = $r->validate([...$rules, 'first_name' => 'required|string|max:100', 'surname' => 'required|string|max:100', 'phone' => 'required|string|max:40', 'password' => ['nullable', 'confirmed', Password::min(8)], 'current_password' => 'required_with:password|current_password']);
