@@ -43,7 +43,8 @@ class ReportCardTest extends TestCase
             ->assertSeeInOrder(['Assessment average', '100%', '1 of 1 assessments taken', 'Attendance'], false)
             ->assertSeeInOrder(['PPPs Demystified', '2 / 2', '1.5'])
             ->assertDontSee('Assignments &amp; presentations', false)->assertDontSee('Project screening memo')
-            ->assertSee('class="cell late"', false)->assertSee('Comments')->assertDontSee('Daily assessment checks')
+            ->assertSee('class="cell late"', false)->assertSee('Comments')
+            ->assertSeeInOrder(['Daily Assessment', 'Score by day', 'D1', '2/2', 'Attendance'], false)->assertSee('class="cell s5"', false)
             ->assertDontSee('Merit')->assertDontSee('Distinction')->assertDontSee('Signature');
 
         $this->get('/manage/staff/'.$admin->getRouteKey().'/report-card')->assertNotFound();

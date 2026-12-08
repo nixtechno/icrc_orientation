@@ -4,6 +4,7 @@
     $num = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
     $words = ['present' => 'Present', 'late' => 'Late', 'excused' => 'Excused', 'absent' => 'Absent', 'upcoming' => 'Upcoming', 'none' => 'No attendance taken'];
     $short = ['present' => 'P', 'late' => 'L', 'excused' => 'E', 'absent' => 'A', 'upcoming' => '', 'none' => '–'];
+    $band = fn ($score, $total) => ! $total ? 's-' : (($p = 100 * $score / $total) >= 85 ? 's5' : ($p >= 70 ? 's4' : ($p >= 50 ? 's3' : 's2')));
     $taken = $quizzes->whereIn('status', ['marked', 'awaiting'])->count();
 @endphp
 <!doctype html>
@@ -17,7 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
 :root{--desk:#e7ede8;--paper:#fff;--ink:#15231b;--muted:#5d6e64;--line:#dbe4dd;--soft:#f3f7f4;--green:#075332;--green-2:#1d6b45;
-  --ok:#1f7a4c;--ok-bg:#dff1e6;--late:#9a6510;--late-bg:#fbefd7;--exc:#3c5a8a;--exc-bg:#e2eaf7;--abs:#9b3527;--abs-bg:#f8e0dc;--none:#eef2ef;
+  --ok:#1f7a4c;--ok-bg:#dff1e6;--ok2-bg:#e8f4ec;--late:#9a6510;--late-bg:#fbefd7;--exc:#3c5a8a;--exc-bg:#e2eaf7;--abs:#9b3527;--abs-bg:#f8e0dc;--none:#eef2ef;
   --display:"Instrument Serif",Georgia,"Times New Roman",serif;--body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 var(--body);padding:24px 16px}
@@ -47,16 +48,18 @@ body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 var(--body);
 h2{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--green);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 h2 span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);font-size:12px}
 .weeks{display:grid;gap:6px}
-.week{display:grid;grid-template-columns:64px repeat(5,1fr);gap:6px;align-items:center}
-.week>b{font-size:12px;color:var(--muted)}
-.cell{border-radius:6px;padding:6px 4px 5px;text-align:center;font-variant-numeric:tabular-nums;min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.cell small{display:block;font-size:10px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell strong{display:block;font-size:13px;line-height:20px;min-height:20px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.two>section{min-width:0}
+.week{display:grid;grid-template-columns:52px repeat(5,1fr);gap:5px;align-items:center}
+.week>b{font-size:11px;color:var(--muted)}
+.cell{border-radius:6px;padding:5px 3px 4px;text-align:center;font-variant-numeric:tabular-nums;min-width:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cell small{display:block;font-size:9.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell strong{display:block;font-size:12px;line-height:18px;min-height:18px}
+.s5{background:var(--ok-bg);color:var(--ok)}.s4{background:var(--ok2-bg);color:var(--ok)}.s3{background:var(--late-bg);color:var(--late)}.s2{background:var(--abs-bg);color:var(--abs)}.s-{background:var(--none);color:var(--muted)}
 .present{background:var(--ok-bg);color:var(--ok)}.late{background:var(--late-bg);color:var(--late)}.excused{background:var(--exc-bg);color:var(--exc)}.absent{background:var(--abs-bg);color:var(--abs)}.upcoming,.none{background:var(--none);color:var(--muted)}
-.key{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 18px;margin-top:10px}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:9px;font-size:11px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.tally{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}
+.tally{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:12.5px}
 .tally b{font-variant-numeric:tabular-nums}
 .tw{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -69,7 +72,7 @@ td small{display:block;font-size:11px;color:var(--muted)}
 .lines i{display:block;border-bottom:1px solid var(--line)}
 .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 32px 20px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:16px}
 @media (max-width:720px){.band,.who,.body,.foot{padding-left:18px;padding-right:18px}
-  .result{grid-template-columns:1fr}.result>div,.result>div:first-child{border-left:0;border-top:1px solid var(--line);padding-left:18px}.week{grid-template-columns:44px repeat(5,1fr)!important;gap:3px}.cell small{font-size:9px}}
+  .result{grid-template-columns:1fr}.result>div,.result>div:first-child{border-left:0;border-top:1px solid var(--line);padding-left:18px}.two{grid-template-columns:1fr}.week{grid-template-columns:40px repeat(5,1fr)!important;gap:3px}}
 @page{size:A4;margin:10mm}
 @media print{body{background:#fff;padding:0}.toolbar{display:none}.sheet{box-shadow:none;max-width:none;border-radius:0}section,tr{break-inside:avoid}}
 </style>
@@ -109,14 +112,22 @@ td small{display:block;font-size:11px;color:var(--muted)}
   </section>
 
   <div class="body">
-    <section>
-      <h2>Attendance <span>{{ $tally['present'] + $tally['late'] }} days attended</span></h2>
-      <div class="weeks">@foreach($grid as $week => $cells)<div class="week" style="grid-template-columns:64px repeat({{ max(5, $cells->count()) }},1fr)"><b>Week {{ $week }}</b>@foreach($cells as $cell)<div class="cell {{ $cell['attendance'] }}" title="{{ $cell['day']->date->format('D j M') }}: {{ $words[$cell['attendance']] }}"><small>D{{ $cell['day']->number }} &middot; {{ $cell['day']->date->format('j M') }}</small><strong>{{ $short[$cell['attendance']] }}</strong></div>@endforeach</div>@endforeach</div>
-      <div class="key">
+    <div class="two">
+      <section>
+        <h2>Daily Assessment <span>Score by day</span></h2>
+        <div class="weeks">@foreach($grid as $week => $cells)<div class="week" style="grid-template-columns:52px repeat({{ max(5, $cells->count()) }},1fr)"><b>Week {{ $week }}</b>@foreach($cells as $cell)
+          @if($cell['quiz'] === 'marked')<div class="cell {{ $band($cell['score'], $cell['total']) }}" title="{{ $cell['day']->date->format('D j M') }}"><small>D{{ $cell['day']->number }}</small><strong>{{ $num($cell['score']) }}/{{ $num($cell['total']) }}</strong></div>
+          @else<div class="cell s-" title="{{ $cell['day']->date->format('D j M') }}: {{ ['none' => 'No assessment', 'open' => 'Not yet due', 'awaiting' => 'Awaiting marking', 'missed' => 'Not taken'][$cell['quiz']] }}"><small>D{{ $cell['day']->number }}</small><strong>{{ ['none' => '', 'open' => '', 'awaiting' => '…', 'missed' => '✕'][$cell['quiz']] }}</strong></div>@endif
+        @endforeach</div>@endforeach</div>
+        <div class="legend"><span><i class="s5"></i>85% and above</span><span><i class="s4"></i>70–84%</span><span><i class="s3"></i>50–69%</span><span><i class="s2"></i>Below 50%</span><span>✕ Not taken</span><span>… Awaiting marking</span></div>
+      </section>
+      <section>
+        <h2>Attendance <span>{{ $tally['present'] + $tally['late'] }} days attended</span></h2>
+        <div class="weeks">@foreach($grid as $week => $cells)<div class="week" style="grid-template-columns:52px repeat({{ max(5, $cells->count()) }},1fr)"><b>Week {{ $week }}</b>@foreach($cells as $cell)<div class="cell {{ $cell['attendance'] }}" title="{{ $cell['day']->date->format('D j M') }}: {{ $words[$cell['attendance']] }}"><small>D{{ $cell['day']->number }}</small><strong>{{ $short[$cell['attendance']] }}</strong></div>@endforeach</div>@endforeach</div>
         <div class="legend"><span><i class="present"></i>Present</span><span><i class="late"></i>Late</span><span><i class="excused"></i>Excused</span><span><i class="absent"></i>Absent</span><span><i class="upcoming"></i>Upcoming</span></div>
         <div class="tally"><span>Present <b>{{ $tally['present'] }}</b></span><span>Late <b>{{ $tally['late'] }}</b></span><span>Excused <b>{{ $tally['excused'] }}</b></span><span>Absent <b>{{ $tally['absent'] }}</b></span></div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <section>
       <h2>Assessments <span>Cohort average shown for comparison</span></h2>
