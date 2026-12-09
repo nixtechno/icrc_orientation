@@ -371,6 +371,18 @@ return redirect('/manage/staff')->with('success', "Import complete: {$summary['c
         return view('people.report-card', $cards->for($user));
     }
 
+    /** Every active participant's report sheet on one printable page, optionally for one group. */
+    public function reportCards(Request $r, \App\Services\ReportCard $cards)
+    {
+        Access::manage('staff');
+        $group = trim((string) $r->query('group')) ?: null;
+        $people = Access::staff()->where('active', true)->when($group, fn ($q) => $q->where('group_name', $group))->get()
+            ->sortBy(fn (User $u) => mb_strtolower($u->name))->values();
+        Access::audit('report.report_cards', (string) Access::programme()->id, null, ['count' => $people->count(), 'group' => $group]);
+
+        return view('people.report-cards', ['cards' => $people->map(fn (User $u) => $cards->for($u)), 'group' => $group]);
+    }
+
     public function photo(User $user)
     {
         Access::enrolled();

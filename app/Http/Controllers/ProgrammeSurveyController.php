@@ -68,26 +68,26 @@ class ProgrammeSurveyController extends Controller
         $responses = $all->whereNotNull('submitted_at');
         $started = $all->whereNull('submitted_at')->filter(fn ($s) => $s->answers)->pluck('user_id')->all();
         $staff = Access::staff()->where('active', true)->get();
-        $questions = collect(ProgrammeSurvey::questions())->map(function ($q, $key) use ($responses) {
-            $values = $responses->map(fn ($s) => $s->answers[$key] ?? null)->filter(fn ($v) => $v !== null && $v !== '');
-            if ($q['type'] === 'rating') {
-                $q['average'] = $values->isNotEmpty() ? round($values->avg(), 1) : null;
-                $q['counts'] = collect(ProgrammeSurvey::SCALE)->keys()->mapWithKeys(fn ($n) => [$n => $values->filter(fn ($v) => (int) $v === $n)->count()])->all();
-            } elseif ($q['type'] === 'choice') {
-                $q['counts'] = collect($q['options'])->mapWithKeys(fn ($o) => [$o => $values->filter(fn ($v) => $v === $o)->count()])->all();
-            } else {
-                $q['answers'] = $values->values()->all();
-            }
-            $q['answered'] = $values->count();
-
-            return $q;
-        });
 
         return view('programme-survey-results', [
-            'questions' => $questions, 'responses' => $responses->count(), 'staffCount' => $staff->count(), 'started' => $started,
+            'questions' => ProgrammeSurvey::summary($responses), 'responses' => $responses->count(), 'staffCount' => $staff->count(), 'started' => $started,
             'waiting' => $staff->whereNotIn('id', $responses->pluck('user_id'))->sortBy(fn ($u) => mb_strtolower($u->name))->values(),
             'schedule' => ProgrammeSurvey::schedule($programme), 'open' => ProgrammeSurvey::isOpen($programme),
         ]);
+    }
+
+    /** The results as an Excel workbook for the programme report: a summary, every response without names, and the written answers. */
+    public function export()
+    {
+        Access::manage('reports');
+        abort_unless(ProgrammeSurvey::ready(), 404);
+        $programme = Access::programme();
+        $book = app(\App\Services\ProgrammeSurveyExport::class)->build($programme);
+        Access::audit('report.programme_survey_export', (string) $programme->id);
+
+        return response()->streamDownload(fn () => (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output'),
+            'icrc-scodex-survey-results-'.now($programme->timezone)->format('Y-m-d').'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
     }
 
     /** This person's response row, locked for the update; made the first time they answer. */

@@ -87,6 +87,28 @@ class ProgrammeSurvey extends Model
         return $questions;
     }
 
+    /**
+     * Every question with its results from these sent responses: an average and a count per score for ratings,
+     * a count per option for choices, and every written answer for text questions.
+     */
+    public static function summary(\Illuminate\Support\Collection $responses): \Illuminate\Support\Collection
+    {
+        return collect(self::questions())->map(function ($q, $key) use ($responses) {
+            $values = $responses->map(fn ($s) => $s->answers[$key] ?? null)->filter(fn ($v) => $v !== null && $v !== '');
+            if ($q['type'] === 'rating') {
+                $q['average'] = $values->isNotEmpty() ? round($values->avg(), 1) : null;
+                $q['counts'] = collect(self::SCALE)->keys()->mapWithKeys(fn ($n) => [$n => $values->filter(fn ($v) => (int) $v === $n)->count()])->all();
+            } elseif ($q['type'] === 'choice') {
+                $q['counts'] = collect($q['options'])->mapWithKeys(fn ($o) => [$o => $values->filter(fn ($v) => $v === $o)->count()])->all();
+            } else {
+                $q['answers'] = $values->values()->all();
+            }
+            $q['answered'] = $values->count();
+
+            return $q;
+        });
+    }
+
     /** The schedule set in Data tools: whether it is switched on and when it opens (programme time). */
     public static function schedule(Programme $programme): array
     {

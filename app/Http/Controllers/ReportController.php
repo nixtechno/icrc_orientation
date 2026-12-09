@@ -20,9 +20,12 @@ class ReportController extends Controller
     public function index(Request $r)
     {
         Access::manage('reports');
-        $tab = $r->query('tab') === 'exports' ? 'exports' : 'report';
+        $tab = in_array($r->query('tab'), ['exports', 'usage'], true) ? $r->query('tab') : 'report';
         if ($tab === 'exports') {
             return view('reports', compact('tab'));
+        }
+        if ($tab === 'usage') {
+            return view('reports', ['tab' => $tab, 'usage' => app(\App\Services\PortalUsage::class)->figures(Access::programme())]);
         }
         $merge = app(\App\Services\PersonMerge::class);
         $duplicates = $merge->candidates()->map(fn ($group) => [
@@ -64,6 +67,35 @@ class ReportController extends Controller
 
         return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'),
             'icrc-staff-attendance-assessments-'.now($p->timezone ?: 'Africa/Lagos')->format('Y-m-d').'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /** The portal usage figures as an Excel sheet, for the programme report. */
+    public function usage()
+    {
+        Access::manage('reports');
+        $p = Access::programme();
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet()->setTitle('Portal usage');
+        $sheet->setCellValue('A1', 'ICRC SCODEX 2026 portal usage');
+        $sheet->setCellValue('A2', 'Generated '.now($p->timezone)->format('j F Y, H:i').' from live records.');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $row = 3;
+        foreach (app(\App\Services\PortalUsage::class)->figures($p) as $section) {
+            $row += 2;
+            $sheet->setCellValue('A'.$row, $section['title']);
+            $sheet->getStyle('A'.$row)->getFont()->setBold(true);
+            foreach ($section['rows'] as $figure) {
+                $sheet->fromArray([$figure[0], $figure[1], $figure[2] ?? null], null, 'A'.++$row, true);
+            }
+        }
+        $sheet->getColumnDimension('A')->setWidth(60);
+        $sheet->getColumnDimension('B')->setWidth(12);
+        $sheet->getColumnDimension('C')->setWidth(60);
+        Access::audit('report.portal_usage', (string) $p->id);
+
+        return response()->streamDownload(fn () => (new Xlsx($book))->save('php://output'),
+            'icrc-scodex-portal-usage-'.now($p->timezone)->format('Y-m-d').'.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
     }
 

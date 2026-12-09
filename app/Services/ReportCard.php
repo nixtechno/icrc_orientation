@@ -11,6 +11,20 @@ use Illuminate\Support\Collection;
  */
 class ReportCard
 {
+    /** Cohort averages already worked out, so a page of every report card asks once per assessment. */
+    private array $cohorts = [];
+
+    /** Everyone's best marked score on an assessment, averaged. */
+    private function cohort(int $activityId): ?float
+    {
+        if (! array_key_exists($activityId, $this->cohorts)) {
+            $best = Submission::where('activity_id', $activityId)->whereNotNull('submitted_at')->whereNotNull('score')->selectRaw('user_id, MAX(score) as best')->groupBy('user_id')->pluck('best');
+            $this->cohorts[$activityId] = $best->isNotEmpty() ? round($best->avg(), 1) : null;
+        }
+
+        return $this->cohorts[$activityId];
+    }
+
     public function for(User $user): array
     {
         $programme = Access::programme();
@@ -30,15 +44,13 @@ class ReportCard
         $quizzes = $activities->where('kind', 'quiz')->sortBy(fn ($a) => $a->due_at)->values()->map(function (Activity $a) use ($mine, $dayOf, $days) {
             $best = $mine->get($a->id)?->whereNotNull('score')->sortByDesc('score')->first();
             $submitted = $mine->has($a->id);
-            // Everyone's best marked score, for the cohort average.
-            $cohort = Submission::where('activity_id', $a->id)->whereNotNull('submitted_at')->whereNotNull('score')->selectRaw('user_id, MAX(score) as best')->groupBy('user_id')->pluck('best');
             $dayId = $dayOf($a);
 
             return [
                 'activity' => $a, 'day' => $days->firstWhere('id', $dayId), 'total' => (float) $a->questions->sum('points'),
                 'score' => $best ? (float) $best->score : null,
                 'status' => $best ? 'marked' : ($submitted ? 'awaiting' : ($a->due_at && $a->due_at->isPast() ? 'missed' : 'open')),
-                'cohort' => $cohort->isNotEmpty() ? round($cohort->avg(), 1) : null,
+                'cohort' => $this->cohort($a->id),
             ];
         });
         $marked = $quizzes->where('status', 'marked');

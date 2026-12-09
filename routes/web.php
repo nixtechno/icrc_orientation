@@ -51,6 +51,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/programme-survey/progress', [\App\Http\Controllers\ProgrammeSurveyController::class, 'progress']);
     Route::post('/programme-survey', [\App\Http\Controllers\ProgrammeSurveyController::class, 'store']);
     Route::get('/programme-survey/results', [\App\Http\Controllers\ProgrammeSurveyController::class, 'results']);
+    Route::get('/programme-survey/export', [\App\Http\Controllers\ProgrammeSurveyController::class, 'export']);
     Route::post('/settings/tools/{job}', [\App\Http\Controllers\DataToolsController::class, 'run']);
     Route::get('/audit', [ManagementController::class, 'audit']);
     Route::get('/activities', [ActivityController::class, 'index']);
@@ -83,6 +84,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/reports/export', [ReportController::class, 'export']);
     Route::get('/reports/pdf', [ReportController::class, 'pdf']);
     Route::get('/reports/register', [ReportController::class, 'register']);
+    Route::get('/reports/usage', [ReportController::class, 'usage']);
     Route::post('/reports/duplicates/merge', [ReportController::class, 'mergeDuplicates']);
     Route::post('/reports/duplicates/dismiss', [ReportController::class, 'dismissDuplicates']);
     Route::get('/manage/staff', [PeopleController::class, 'index']);
@@ -94,6 +96,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/manage/staff/invitations/preview', [PeopleController::class, 'invitationPreview']);
     Route::post('/manage/staff/invitations/send', [PeopleController::class, 'sendInvitations']);
     Route::post('/manage/staff/invitations/template', [PeopleController::class, 'invitationTemplate']);
+    Route::get('/manage/staff/report-cards', [PeopleController::class, 'reportCards']);
     Route::get('/manage/staff/{user}/report-card', [PeopleController::class, 'reportCard']);
     Route::get('/manage/staff/{user}',[PeopleController::class, 'form']);
     Route::post('/manage/staff/{user}', [PeopleController::class, 'save']);
