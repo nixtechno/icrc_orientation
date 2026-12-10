@@ -12,7 +12,7 @@ class PublicSlug
     {
         $label = match ($table) {
             'users', 'facilitators', 'assessment_groups' => $attributes['name'] ?? 'profile',
-            'activities', 'programme_sessions', 'resources', 'announcements' => $attributes['title'] ?? 'session',
+            'activities', 'programme_sessions', 'resources', 'announcements', 'paper_exams' => $attributes['title'] ?? 'session',
             'programme_days' => 'programme-day-'.($attributes['number'] ?? ''),
             'submissions' => 'attempt',
             'session_questions' => 'question',

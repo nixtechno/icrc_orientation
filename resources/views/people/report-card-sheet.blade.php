@@ -61,8 +61,8 @@
       <h2>Assessments <span>Cohort average shown for comparison</span></h2>
       @if($quizzes->isEmpty())<p class="empty">No assessments have been assigned yet.</p>@else
       <div class="tw"><table><thead><tr><th>Day</th><th>Assessment</th><th class="n">Score</th><th class="n">Cohort avg</th></tr></thead><tbody>
-      @foreach($quizzes as $q)<tr><td>{{ $q['day'] ? 'Day '.$q['day']->number : '—' }}<small>{{ $q['day']?->date->format('j M') }}</small></td><td>{{ $q['activity']->title }}</td>
-        <td class="n">@if($q['status'] === 'marked'){{ $num($q['score']) }} / {{ $num($q['total']) }}@else<span style="color:var(--muted)">{{ ['awaiting' => 'Awaiting marking', 'missed' => 'Not taken', 'open' => 'Not yet due'][$q['status']] }}</span>@endif</td>
+      @foreach($quizzes as $q)<tr><td>{{ $q['day'] ? 'Day '.$q['day']->number : '—' }}<small>{{ $q['day']?->date->format('j M') }}</small></td><td>{{ $q['title'] }}@if($q['paper']) <small>Written on paper</small>@endif</td>
+        <td class="n">@if($q['status'] === 'marked'){{ $num($q['score']) }} / {{ $num($q['total']) }}@else<span style="color:var(--muted)">{{ $q['paper'] && $q['status'] === 'missed' ? 'No score recorded' : ['awaiting' => 'Awaiting marking', 'missed' => 'Not taken', 'open' => 'Not yet due'][$q['status']] }}</span>@endif</td>
         <td class="n">{{ $q['cohort'] === null ? '—' : $num($q['cohort']) }}</td></tr>@endforeach
       </tbody></table></div>@endif
     </section>

@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{Activity, DailyAttendance, ProgrammeDay, ProgrammeSession, Submission, User};
+use App\Models\{Activity, DailyAttendance, PaperExam, PaperExamScore, ProgrammeDay, ProgrammeSession, Submission, User};
 use Illuminate\Support\Collection;
 
 /**
@@ -23,6 +23,16 @@ class ReportCard
         }
 
         return $this->cohorts[$activityId];
+    }
+
+    /** Paper exams with their cohort averages, worked out once for a page of every report card. */
+    private ?\Illuminate\Support\Collection $papers = null;
+
+    private function papers(int $programmeId): \Illuminate\Support\Collection
+    {
+        return $this->papers ??= PaperExam::ready()
+            ? PaperExam::where('programme_id', $programmeId)->withAvg('scores', 'score')->orderBy('taken_on')->get()
+            : collect();
     }
 
     public function for(User $user): array
@@ -47,14 +57,28 @@ class ReportCard
             $dayId = $dayOf($a);
 
             return [
-                'activity' => $a, 'day' => $days->firstWhere('id', $dayId), 'total' => (float) $a->questions->sum('points'),
+                'activity' => $a, 'title' => $a->title, 'paper' => false, 'day' => $days->firstWhere('id', $dayId), 'total' => (float) $a->questions->sum('points'),
                 'score' => $best ? (float) $best->score : null,
                 'status' => $best ? 'marked' : ($submitted ? 'awaiting' : ($a->due_at && $a->due_at->isPast() ? 'missed' : 'open')),
                 'cohort' => $this->cohort($a->id),
             ];
         });
-        $marked = $quizzes->where('status', 'marked');
-        $assessmentAverage = $marked->sum('total') > 0 ? round(100 * $marked->sum('score') / $marked->sum('total'), 1) : null;
+        // An exam written on paper is one more assessment, marked out of 100. Without a recorded score it counts as missed.
+        $exams = $this->papers($programme->id);
+        $myPapers = $exams->isEmpty() ? collect() : PaperExamScore::whereIn('paper_exam_id', $exams->modelKeys())->where('user_id', $user->id)->pluck('score', 'paper_exam_id');
+        $quizzes = $quizzes->concat($exams->map(fn (PaperExam $e) => [
+            'activity' => null, 'title' => $e->title, 'paper' => true, 'total' => 100.0,
+            'day' => $days->first(fn ($d) => $d->date->toDateString() === $e->taken_on->toDateString()),
+            'score' => $myPapers->has($e->id) ? (float) $myPapers[$e->id] : null,
+            'status' => $myPapers->has($e->id) ? 'marked' : 'missed',
+            'cohort' => $e->scores_avg_score === null ? null : round((float) $e->scores_avg_score, 1),
+        ]))->values();
+
+        // Each published assessment set for this person carries the same weight, whatever it was marked out of, and one
+        // they missed counts as zero. Assessments not yet due, or sent and still awaiting marking, are left out until
+        // they have a result.
+        $counted = $quizzes->whereIn('status', ['marked', 'missed'])->filter(fn ($q) => $q['total'] > 0);
+        $assessmentAverage = $counted->isNotEmpty() ? round($counted->avg(fn ($q) => 100 * ($q['score'] ?? 0) / $q['total']), 1) : null;
 
         $byDay = $quizzes->filter(fn ($q) => $q['day'])->groupBy(fn ($q) => $q['day']->id);
         $grid = $days->groupBy(fn ($d) => $d->week?->number ?? 0)->map(fn (Collection $week) => $week->map(function (ProgrammeDay $d) use ($records, $byDay, $today) {
