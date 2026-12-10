@@ -100,6 +100,19 @@ class ReportController extends Controller
     }
 
     /** Merges every other profile in a duplicate group into the one chosen to keep. */
+    /** Every programme table as CSV in one ZIP, for analysis away from the server. Administrators only. */
+    public function data(\App\Services\DataExport $export)
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403);
+        Access::enrolled();
+        $p = Access::programme();
+        $file = $export->write();
+        Access::audit('report.data_export', (string) $p->id);
+
+        return response()->download($file, 'icrc-scodex-data-'.now($p->timezone)->format('Y-m-d-His').'.zip',
+            ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
+    }
+
     public function mergeDuplicates(Request $r, \App\Services\PersonMerge $merge)
     {
         $this->reconciler();

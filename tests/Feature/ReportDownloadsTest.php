@@ -130,4 +130,30 @@ class ReportDownloadsTest extends TestCase
         $this->assertSame([2, 1, 1, 1], [$rows['Staff enrolled in the programme'], $rows['Attendance records'], $rows['Assessments sent by staff'], $rows['Sent automatically (time ran out or the assessment was left)']]);
         $this->actingAs($staff)->get('/reports/usage')->assertForbidden();
     }
+
+    public function test_admins_download_every_table_without_secrets(): void
+    {
+        $staff = $this->person('staff', ['name' => 'Ada Export', 'gender' => 'female', 'phone' => '08000000000']);
+        DailyAttendance::create(['programme_id' => $this->programme->id, 'programme_day_id' => ProgrammeDay::orderBy('date')->value('id'), 'user_id' => $staff->id, 'status' => 'present']);
+
+        $this->actingAs($this->person('facilitator'))->get('/reports/data')->assertForbidden();
+        $this->actingAs($this->admin)->get('/reports?tab=usage')->assertSee('href="/reports/data"', false);
+        $response = $this->get('/reports/data')->assertOk()->assertHeader('content-type', 'application/zip');
+
+        $zip = new \ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $users = $zip->getFromName('users.csv');
+        $header = str_getcsv(strtok($users, "\n"));
+        $this->assertContains('gender', $header);
+        foreach (['password', 'remember_token', 'phone', 'profile', 'qr_code', 'print_code'] as $secret) {
+            $this->assertNotContains($secret, $header);
+        }
+        $this->assertStringContainsString('Ada Export', $users);
+        $this->assertStringNotContainsString('08000000000', $users);
+        $this->assertCount(2, array_filter(explode("\n", $zip->getFromName('daily_attendance.csv'))));
+        $this->assertStringContainsString('users: ', $zip->getFromName('README.txt'));
+        $this->assertFalse($zip->getFromName('audit_logs.csv'));
+        $zip->close();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'report.data_export']);
+    }
 }
